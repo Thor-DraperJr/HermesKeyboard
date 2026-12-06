@@ -518,6 +518,14 @@ private fun GeneralTab(
             )
         }
 
+        // Auto-polish on Send
+        helium314.keyboard.settings.preferences.SwitchPreference(
+            name = "Auto-polish on Send",
+            key = Settings.PREF_AI_AUTO_POLISH_ON_SEND,
+            default = Defaults.PREF_AI_AUTO_POLISH_ON_SEND,
+            description = "Run Hermes polish automatically when pressing the keyboard Send key, then send"
+        )
+
         // Cloud fallback
         helium314.keyboard.settings.preferences.SwitchPreference(
             name = "Cloud fallback",

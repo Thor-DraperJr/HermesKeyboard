@@ -144,6 +144,31 @@ object VoiceStyleLearner {
     }
 
     /**
+     * Decide whether pressing the keyboard Send key should run auto-polish before sending.
+     */
+    @JvmStatic
+    fun shouldAutoPolishOnSend(
+        text: String,
+        lastPolishedText: String?,
+        enabled: Boolean,
+        isPassword: Boolean,
+        isIncognito: Boolean
+    ): Boolean {
+        if (!enabled || isPassword || isIncognito) return false
+        val trimmed = text.trim()
+        if (trimmed.isEmpty() || trimmed.length > 2000) return false
+        if (trimmed.startsWith("/")) return false
+        val lower = trimmed.lowercase()
+        if ((lower.startsWith("http://") || lower.startsWith("https://")) && !trimmed.any { it.isWhitespace() }) {
+            return false
+        }
+        val wordCount = trimmed.split(Regex("\\s+")).count { it.isNotEmpty() }
+        if (wordCount < 2 && trimmed.length < 12) return false
+        if (lastPolishedText != null && trimmed == lastPolishedText.trim()) return false
+        return true
+    }
+
+    /**
      * Sanitize and validate a text sample for safe on-device voice learning.
      *
      * Rejects text shorter than 15 or longer than 400 chars, secret/token/OTP-like strings,

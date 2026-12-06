@@ -91,6 +91,7 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_AI_ALLOW_NETWORK_TOOLS = "ai_allow_network_tools";
     public static final String PREF_AI_ALLOW_ACTIONS = "ai_allow_actions";
     public static final String PREF_AI_CLOUD_FALLBACK = "ai_cloud_fallback";
+    public static final String PREF_AI_AUTO_POLISH_ON_SEND = "ai_auto_polish_on_send";
     public static final String PREF_AI_INLINE_MODEL = "ai_inline_model";
     public static final String PREF_AI_CONVERSATION_MODEL = "ai_conversation_model";
     public static final String PREF_AI_SLOT_1_MODEL = "ai_slot_1_model";

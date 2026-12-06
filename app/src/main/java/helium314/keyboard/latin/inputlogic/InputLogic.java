@@ -210,6 +210,8 @@ public final class InputLogic {
      */
     public void finishInput() {
         recordFieldForVoiceLearning();
+        mLastAiPolishedText = null;
+        cancelPendingAiSend();
         if (mWordComposer.isComposingWord()) {
             mConnection.finishComposingText();
             StatsUtils.onWordCommitUserTyped(mWordComposer.getTypedWord(), mWordComposer.isBatchMode());
@@ -2210,12 +2212,145 @@ public final class InputLogic {
      * @param actionId the action to perform
      */
     private void performEditorAction(final int actionId) {
+        if (actionId == EditorInfo.IME_ACTION_SEND) {
+            if (mAiSendInFlight) {
+                cancelPendingAiSend();
+                recordFieldForVoiceLearning();
+                mConnection.performEditorAction(actionId);
+                return;
+            }
+            try {
+                if (mLatinIME != null && mConnection.isConnected()) {
+                    final android.content.SharedPreferences prefs =
+                            helium314.keyboard.latin.utils.DeviceProtectedUtils.getSharedPreferences(mLatinIME);
+                    final boolean autoPolishEnabled = prefs.getBoolean(
+                            Settings.PREF_AI_AUTO_POLISH_ON_SEND,
+                            helium314.keyboard.latin.settings.Defaults.PREF_AI_AUTO_POLISH_ON_SEND);
+                    final SettingsValues sv = Settings.getValues();
+                    final boolean isIncognito = sv != null && sv.mIncognitoModeEnabled;
+                    final boolean isPassword = isPasswordField();
+                    final String aiModel = mLatinIME.getAiAssistModel();
+                    if (autoPolishEnabled && !isPassword && !isIncognito && isAiModelReady(aiModel)) {
+                        final CharSequence before = mConnection.getTextBeforeCursor(2500, 0);
+                        final CharSequence after = mConnection.getTextAfterCursor(2500, 0);
+                        final String currentFieldText = (before != null ? before.toString() : "")
+                                + (after != null ? after.toString() : "");
+                        if (helium314.keyboard.latin.ai.VoiceStyleLearner.shouldAutoPolishOnSend(
+                                currentFieldText, mLastAiPolishedText, autoPolishEnabled, isPassword, isIncognito)) {
+                            mConnection.finishComposingText();
+                            final String originalText = currentFieldText;
+                            mAiSendInFlight = true;
+                            mLatinIME.setAiProcessing(true);
+                            final helium314.keyboard.latin.ai.AiCancelRegistry.CancelHandle handle =
+                                    helium314.keyboard.latin.ai.AiCancelRegistry.INSTANCE.start(
+                                            helium314.keyboard.latin.utils.ToolbarKey.AI_ASSIST);
+                            mAiSendCancelHandle = handle;
+                            final java.util.concurrent.atomic.AtomicBoolean sent =
+                                    new java.util.concurrent.atomic.AtomicBoolean(false);
+                            mAiSendSent = sent;
+                            final Runnable timeoutRunnable = () -> {
+                                if (!sent.compareAndSet(false, true)) return;
+                                cancelAiSendHandle(handle);
+                                mAiSendInFlight = false;
+                                mAiSendCancelHandle = null;
+                                mAiSendTimeoutRunnable = null;
+                                mAiSendSent = null;
+                                mLatinIME.setAiProcessing(false);
+                                recordFieldForVoiceLearning();
+                                mConnection.performEditorAction(actionId);
+                            };
+                            mAiSendTimeoutRunnable = timeoutRunnable;
+                            mLatinIME.mHandler.postDelayed(timeoutRunnable, 3500L);
+
+                            new Thread(() -> {
+                                try {
+                                    final String result = helium314.keyboard.latin.ai.AiServiceSync.processWithModel(
+                                            originalText, aiModel, prefs, handle);
+                                    mLatinIME.mHandler.post(() -> {
+                                        mLatinIME.mHandler.removeCallbacks(timeoutRunnable);
+                                        if (!sent.compareAndSet(false, true)) return;
+                                        mAiSendInFlight = false;
+                                        mAiSendCancelHandle = null;
+                                        mAiSendTimeoutRunnable = null;
+                                        mAiSendSent = null;
+                                        mLatinIME.setAiProcessing(false);
+                                        helium314.keyboard.latin.ai.AiCancelRegistry.INSTANCE.clear(handle);
+                                        if (mConnection.isConnected() && result != null && !result.trim().isEmpty()) {
+                                            mConnection.replaceAllText(result);
+                                            mLastAiPolishedText = result;
+                                            try {
+                                                helium314.keyboard.latin.ai.VoiceStyleLearner.recordAiEditStarted(
+                                                        originalText, result);
+                                                helium314.keyboard.latin.ai.VoiceStyleLearner.recordFieldFinalized(
+                                                        mLatinIME, result, false, false, aiModel, prefs);
+                                            } catch (Exception ignored) {}
+                                        } else {
+                                            recordFieldForVoiceLearning();
+                                        }
+                                        mConnection.performEditorAction(actionId);
+                                    });
+                                } catch (Exception e) {
+                                    mLatinIME.mHandler.post(() -> {
+                                        mLatinIME.mHandler.removeCallbacks(timeoutRunnable);
+                                        if (!sent.compareAndSet(false, true)) return;
+                                        mAiSendInFlight = false;
+                                        mAiSendCancelHandle = null;
+                                        mAiSendTimeoutRunnable = null;
+                                        mAiSendSent = null;
+                                        mLatinIME.setAiProcessing(false);
+                                        helium314.keyboard.latin.ai.AiCancelRegistry.INSTANCE.clear(handle);
+                                        recordFieldForVoiceLearning();
+                                        mConnection.performEditorAction(actionId);
+                                    });
+                                }
+                            }, "HermesAutoPolishSend").start();
+                            return;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
         if (actionId == EditorInfo.IME_ACTION_SEND
                 || actionId == EditorInfo.IME_ACTION_DONE
                 || actionId == EditorInfo.IME_ACTION_GO) {
             recordFieldForVoiceLearning();
         }
         mConnection.performEditorAction(actionId);
+    }
+
+    private void cancelAiSendHandle(final helium314.keyboard.latin.ai.AiCancelRegistry.CancelHandle handle) {
+        if (handle == null) return;
+        handle.getCancelled().set(true);
+        final java.net.HttpURLConnection conn = handle.getConnection();
+        if (conn != null) {
+            new Thread(() -> {
+                try {
+                    conn.disconnect();
+                } catch (Exception ignored) {}
+            }).start();
+        }
+        helium314.keyboard.latin.ai.AiCancelRegistry.INSTANCE.clear(handle);
+    }
+
+    private void cancelPendingAiSend() {
+        final java.util.concurrent.atomic.AtomicBoolean sent = mAiSendSent;
+        if (sent != null) {
+            sent.set(true);
+        }
+        final Runnable timeoutRunnable = mAiSendTimeoutRunnable;
+        if (timeoutRunnable != null && mLatinIME != null && mLatinIME.mHandler != null) {
+            mLatinIME.mHandler.removeCallbacks(timeoutRunnable);
+        }
+        final helium314.keyboard.latin.ai.AiCancelRegistry.CancelHandle handle = mAiSendCancelHandle;
+        final boolean wasInFlight = mAiSendInFlight;
+        mAiSendInFlight = false;
+        mAiSendCancelHandle = null;
+        mAiSendTimeoutRunnable = null;
+        mAiSendSent = null;
+        cancelAiSendHandle(handle);
+        if (wasInFlight && mLatinIME != null) {
+            mLatinIME.setAiProcessing(false);
+        }
     }
 
     /**
@@ -2256,6 +2391,11 @@ public final class InputLogic {
     }
 
     private boolean mAiProcessing = false;
+    private volatile boolean mAiSendInFlight = false;
+    private volatile helium314.keyboard.latin.ai.AiCancelRegistry.CancelHandle mAiSendCancelHandle = null;
+    private volatile Runnable mAiSendTimeoutRunnable = null;
+    private volatile java.util.concurrent.atomic.AtomicBoolean mAiSendSent = null;
+    private String mLastAiPolishedText = null;
     private String mAiUndoText = null;
     private boolean mAiUndoHadSelection = false;
     private int mAiUndoSlot = -1; // -1 = no undo, 0 = AI_ASSIST, 1-4 = slot
@@ -2274,6 +2414,7 @@ public final class InputLogic {
         if (mAiUndoText == null) return;
         final String undoText = mAiUndoText;
         final boolean hadSelection = mAiUndoHadSelection;
+        mLastAiPolishedText = null;
         clearAiUndo();
         if (hadSelection) {
             mConnection.commitText(undoText, 1);
@@ -2617,6 +2758,7 @@ public final class InputLogic {
                             mConnection.replaceAllText(result);
                         }
                     }
+                    mLastAiPolishedText = result;
                     try {
                         final SettingsValues sv = Settings.getValues();
                         final boolean isIncognito = sv != null && sv.mIncognitoModeEnabled;

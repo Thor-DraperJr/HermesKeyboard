@@ -194,4 +194,92 @@ class HermesKeyboardCustomizationsTest {
         assertFalse(ToolbarKey.AI_TONE in pinned)
         assertFalse(ToolbarKey.AI_VOICE in pinned)
     }
+
+    @Test
+    fun `PREF_AI_AUTO_POLISH_ON_SEND defaults to true and shouldAutoPolishOnSend filters appropriately`() {
+        assertTrue(Defaults.PREF_AI_AUTO_POLISH_ON_SEND)
+        assertEquals("ai_auto_polish_on_send", Settings.PREF_AI_AUTO_POLISH_ON_SEND)
+
+        assertTrue(
+            VoiceStyleLearner.shouldAutoPolishOnSend(
+                text = "omw home now grab dinner?",
+                lastPolishedText = null,
+                enabled = true,
+                isPassword = false,
+                isIncognito = false
+            )
+        )
+        assertTrue(
+            VoiceStyleLearner.shouldAutoPolishOnSend(
+                text = "acknowledgment",
+                lastPolishedText = null,
+                enabled = true,
+                isPassword = false,
+                isIncognito = false
+            )
+        )
+        assertFalse(
+            VoiceStyleLearner.shouldAutoPolishOnSend(
+                text = "omw home now grab dinner?",
+                lastPolishedText = null,
+                enabled = false,
+                isPassword = false,
+                isIncognito = false
+            )
+        )
+        assertFalse(
+            VoiceStyleLearner.shouldAutoPolishOnSend(
+                text = "omw home now grab dinner?",
+                lastPolishedText = null,
+                enabled = true,
+                isPassword = true,
+                isIncognito = false
+            )
+        )
+        assertFalse(
+            VoiceStyleLearner.shouldAutoPolishOnSend(
+                text = "omw home now grab dinner?",
+                lastPolishedText = null,
+                enabled = true,
+                isPassword = false,
+                isIncognito = true
+            )
+        )
+        assertFalse(
+            VoiceStyleLearner.shouldAutoPolishOnSend(
+                text = "ok",
+                lastPolishedText = null,
+                enabled = true,
+                isPassword = false,
+                isIncognito = false
+            )
+        )
+        assertFalse(
+            VoiceStyleLearner.shouldAutoPolishOnSend(
+                text = "/help",
+                lastPolishedText = null,
+                enabled = true,
+                isPassword = false,
+                isIncognito = false
+            )
+        )
+        assertFalse(
+            VoiceStyleLearner.shouldAutoPolishOnSend(
+                text = "https://docs.thordraperjr.com/global-rules/",
+                lastPolishedText = null,
+                enabled = true,
+                isPassword = false,
+                isIncognito = false
+            )
+        )
+        assertFalse(
+            VoiceStyleLearner.shouldAutoPolishOnSend(
+                text = "On my way home now, want to grab dinner?",
+                lastPolishedText = "On my way home now, want to grab dinner?",
+                enabled = true,
+                isPassword = false,
+                isIncognito = false
+            )
+        )
+    }
 }
