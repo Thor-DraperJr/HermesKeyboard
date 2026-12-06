@@ -526,6 +526,14 @@ private fun GeneralTab(
             description = "Run Hermes polish automatically when pressing the keyboard Send key, then send"
         )
 
+        // Auto-polish on pause
+        helium314.keyboard.settings.preferences.SwitchPreference(
+            name = "Auto-polish on pause",
+            key = Settings.PREF_AI_AUTO_POLISH_ON_PAUSE,
+            default = Defaults.PREF_AI_AUTO_POLISH_ON_PAUSE,
+            description = "Automatically polish spelling, punctuation, and voice after a brief typing pause so messages are ready before you hit Send"
+        )
+
         // Cloud fallback
         helium314.keyboard.settings.preferences.SwitchPreference(
             name = "Cloud fallback",

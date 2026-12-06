@@ -222,6 +222,7 @@ object Defaults {
     const val PREF_AI_TONE_CHIPS = """[{"name":"Thor STE","prompt":"Rewrite this text in Thor's ASD-STE100 style: active voice, one idea per sentence, under 20 words per sentence, no em-dashes, no emoji, no filler. Return only the rewritten text, nothing else."},{"name":"Direct Reply","prompt":"Write a concise, natural text message reply in Thor's voice. Active voice, no em-dashes, no filler. Return only the reply, nothing else."},{"name":"Executive","prompt":"Rewrite this text as a crisp executive update (state, evidence, next action). Active voice, no em-dashes. Return only the rewritten text, nothing else."},{"name":"Casual","prompt":"Rewrite this text in a relaxed, natural conversational tone without slang or filler. Return only the rewritten text, nothing else."},{"name":"Shorter","prompt":"Cut this text to the essential point in 1-2 short sentences. Return only the shortened text, nothing else."},{"name":"Grammar","prompt":"Fix grammar, spelling, and punctuation errors without changing tone or meaning. Return only the corrected text, nothing else."}]"""
     const val PREF_AI_CLOUD_FALLBACK = false
     const val PREF_AI_AUTO_POLISH_ON_SEND = true
+    const val PREF_AI_AUTO_POLISH_ON_PAUSE = true
 
     const val PREF_WHISPER_URL = ""
     const val PREF_WHISPER_URL_FALLBACK = ""

@@ -143,6 +143,9 @@ object VoiceStyleLearner {
         }
     }
 
+    const val AUTO_POLISH_PAUSE_INSTRUCTION =
+        "Preserve incomplete sentences without inventing new words; only fix spelling, punctuation, capitalization, and natural phrasing of what is already written."
+
     /**
      * Decide whether pressing the keyboard Send key should run auto-polish before sending.
      */
@@ -157,6 +160,32 @@ object VoiceStyleLearner {
         if (!enabled || isPassword || isIncognito) return false
         val trimmed = text.trim()
         if (trimmed.isEmpty() || trimmed.length > 2000) return false
+        if (trimmed.startsWith("/")) return false
+        val lower = trimmed.lowercase()
+        if ((lower.startsWith("http://") || lower.startsWith("https://")) && !trimmed.any { it.isWhitespace() }) {
+            return false
+        }
+        val wordCount = trimmed.split(Regex("\\s+")).count { it.isNotEmpty() }
+        if (wordCount < 2 && trimmed.length < 12) return false
+        if (lastPolishedText != null && trimmed == lastPolishedText.trim()) return false
+        return true
+    }
+
+    /**
+     * Decide whether a brief typing pause should trigger silent background auto-polish.
+     */
+    @JvmStatic
+    fun shouldAutoPolishOnPause(
+        text: String,
+        lastPolishedText: String?,
+        enabled: Boolean,
+        isPassword: Boolean,
+        isIncognito: Boolean,
+        isNonProseField: Boolean
+    ): Boolean {
+        if (!enabled || isPassword || isIncognito || isNonProseField) return false
+        val trimmed = text.trim()
+        if (trimmed.isEmpty() || trimmed.length > 1500) return false
         if (trimmed.startsWith("/")) return false
         val lower = trimmed.lowercase()
         if ((lower.startsWith("http://") || lower.startsWith("https://")) && !trimmed.any { it.isWhitespace() }) {

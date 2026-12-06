@@ -282,4 +282,112 @@ class HermesKeyboardCustomizationsTest {
             )
         )
     }
+
+    @Test
+    fun `PREF_AI_AUTO_POLISH_ON_PAUSE defaults to true and shouldAutoPolishOnPause filters appropriately`() {
+        assertTrue(Defaults.PREF_AI_AUTO_POLISH_ON_PAUSE)
+        assertEquals("ai_auto_polish_on_pause", Settings.PREF_AI_AUTO_POLISH_ON_PAUSE)
+        assertTrue(VoiceStyleLearner.AUTO_POLISH_PAUSE_INSTRUCTION.contains("Preserve incomplete sentences"))
+
+        assertTrue(
+            VoiceStyleLearner.shouldAutoPolishOnPause(
+                text = "omw home now grab dinner?",
+                lastPolishedText = null,
+                enabled = true,
+                isPassword = false,
+                isIncognito = false,
+                isNonProseField = false
+            )
+        )
+        assertTrue(
+            VoiceStyleLearner.shouldAutoPolishOnPause(
+                text = "acknowledgment",
+                lastPolishedText = null,
+                enabled = true,
+                isPassword = false,
+                isIncognito = false,
+                isNonProseField = false
+            )
+        )
+        assertFalse(
+            VoiceStyleLearner.shouldAutoPolishOnPause(
+                text = "omw home now grab dinner?",
+                lastPolishedText = null,
+                enabled = true,
+                isPassword = false,
+                isIncognito = false,
+                isNonProseField = true
+            )
+        )
+        assertFalse(
+            VoiceStyleLearner.shouldAutoPolishOnPause(
+                text = "omw home now grab dinner?",
+                lastPolishedText = null,
+                enabled = false,
+                isPassword = false,
+                isIncognito = false,
+                isNonProseField = false
+            )
+        )
+        assertFalse(
+            VoiceStyleLearner.shouldAutoPolishOnPause(
+                text = "omw home now grab dinner?",
+                lastPolishedText = null,
+                enabled = true,
+                isPassword = true,
+                isIncognito = false,
+                isNonProseField = false
+            )
+        )
+        assertFalse(
+            VoiceStyleLearner.shouldAutoPolishOnPause(
+                text = "omw home now grab dinner?",
+                lastPolishedText = null,
+                enabled = true,
+                isPassword = false,
+                isIncognito = true,
+                isNonProseField = false
+            )
+        )
+        assertFalse(
+            VoiceStyleLearner.shouldAutoPolishOnPause(
+                text = "/help",
+                lastPolishedText = null,
+                enabled = true,
+                isPassword = false,
+                isIncognito = false,
+                isNonProseField = false
+            )
+        )
+        assertFalse(
+            VoiceStyleLearner.shouldAutoPolishOnPause(
+                text = "https://docs.thordraperjr.com/global-rules/",
+                lastPolishedText = null,
+                enabled = true,
+                isPassword = false,
+                isIncognito = false,
+                isNonProseField = false
+            )
+        )
+        assertFalse(
+            VoiceStyleLearner.shouldAutoPolishOnPause(
+                text = "ok",
+                lastPolishedText = null,
+                enabled = true,
+                isPassword = false,
+                isIncognito = false,
+                isNonProseField = false
+            )
+        )
+        assertFalse(
+            VoiceStyleLearner.shouldAutoPolishOnPause(
+                text = "On my way home now, want to grab dinner?",
+                lastPolishedText = "On my way home now, want to grab dinner?",
+                enabled = true,
+                isPassword = false,
+                isIncognito = false,
+                isNonProseField = false
+            )
+        )
+    }
 }
