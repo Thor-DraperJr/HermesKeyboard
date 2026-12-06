@@ -738,7 +738,8 @@ object AiServiceSync {
         aiModel: String,
         instruction: String,
         prefs: SharedPreferences,
-        cancelHandle: AiCancelRegistry.CancelHandle? = null
+        cancelHandle: AiCancelRegistry.CancelHandle? = null,
+        includeVoiceContext: Boolean = true
     ): String {
         // Cloud fallback: if the passed model is local but fallback is active,
         // substitute with the cloud model to avoid a long connection timeout
@@ -752,13 +753,18 @@ object AiServiceSync {
         @Suppress("NAME_SHADOWING")
         val aiModel = effectiveModel
 
-        // Inject lorebook as context prefix if set
+        // Inject lorebook and learned voice context as prefix if set
         val lorebook = prefs.getString(Settings.PREF_AI_LOREBOOK, Defaults.PREF_AI_LOREBOOK) ?: ""
-        val fullInstruction = if (lorebook.isNotBlank()) {
-            "About the user:\n$lorebook\n\n$instruction"
-        } else {
-            instruction
-        }
+        val voiceContext = if (includeVoiceContext) {
+            appContext?.let {
+                try { VoiceStyleLearner.buildVoiceContext(it) } catch (_: Exception) { "" }
+            } ?: ""
+        } else ""
+        val fullInstruction = buildList {
+            if (lorebook.isNotBlank()) add("About the user:\n$lorebook")
+            if (voiceContext.isNotBlank()) add(voiceContext)
+            add(instruction)
+        }.joinToString("\n\n")
         val prompt = "$fullInstruction\n\nText:\n$text"
 
         val colonIndex = aiModel.indexOf(':')

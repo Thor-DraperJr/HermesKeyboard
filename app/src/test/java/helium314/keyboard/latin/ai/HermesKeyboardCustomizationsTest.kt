@@ -51,13 +51,16 @@ class HermesKeyboardCustomizationsTest {
     }
 
     @Test
-    fun `Defaults encode Thor ASD-STE100 communication rules and reply alias`() {
+    fun `Defaults encode Thor natural voice with contractions while keeping STE alias and chip`() {
         assertTrue(Defaults.PREF_AI_ALLOW_NETWORK_TOOLS)
-        assertTrue(Defaults.PREF_AI_INSTRUCTION.contains("ASD-STE100"))
+        assertTrue(Defaults.PREF_AI_INSTRUCTION.contains("contractions"))
+        assertTrue(Defaults.PREF_AI_INSTRUCTION.contains("don't"))
         assertTrue(Defaults.PREF_AI_INSTRUCTION.contains("punctuation"))
         assertTrue(Defaults.PREF_AI_INSTRUCTION.contains("capitalization"))
         assertTrue(Defaults.PREF_AI_INSTRUCTION.contains("spelling"))
+        assertFalse(Defaults.PREF_AI_INSTRUCTION.contains("ASD-STE100"))
         assertTrue(Defaults.PREF_AI_LOREBOOK.contains("Thor Draper Jr."))
+        assertTrue(Defaults.PREF_AI_LOREBOOK.contains("natural contractions"))
 
         val aliases = JSONArray(Defaults.PREF_AI_PROMPT_ALIASES)
         val names = (0 until aliases.length()).map { aliases.getJSONObject(it).getString("name") }
@@ -73,6 +76,107 @@ class HermesKeyboardCustomizationsTest {
         assertEquals("copilot:claude-haiku-5.5", Defaults.PREF_AI_MODEL)
         assertTrue(AiServiceSync.CLOUD_MODELS.any { it.second == "copilot:claude-haiku-5.5" })
         assertTrue(AiServiceSync.CLOUD_MODELS.any { it.second == "copilot:gemini-4-argon" })
+    }
+
+    @Test
+    fun `VoiceStyleLearner sanitizeSample redacts PII and rejects short or secret text`() {
+        assertEquals(null, VoiceStyleLearner.sanitizeSample("too short"))
+        assertEquals(null, VoiceStyleLearner.sanitizeSample("12345678901234567890"))
+        assertEquals(null, VoiceStyleLearner.sanitizeSample("ghp_1234567890abcdef1234567890"))
+
+        val sanitized = VoiceStyleLearner.sanitizeSample(
+            "Email me at thor@example.com or check https://docs.thordraperjr.com/rules ref 1234567"
+        )
+        assertNotNull(sanitized)
+        assertFalse(sanitized.contains("thor@example.com"))
+        assertFalse(sanitized.contains("https://docs.thordraperjr.com"))
+        assertFalse(sanitized.contains("1234567"))
+        assertTrue(sanitized.contains("[email]"))
+        assertTrue(sanitized.contains("[url]"))
+        assertTrue(sanitized.contains("[number]"))
+    }
+
+    @Test
+    fun `VoiceStyleLearner persists natural samples, undos, and manual corrections to profile JSON`() {
+        val context = RuntimeEnvironment.getApplication()
+        VoiceStyleLearner.clear(context)
+        try {
+            assertEquals("", VoiceStyleLearner.buildVoiceContext(context))
+
+            VoiceStyleLearner.recordNaturalSample(
+                context,
+                "I'm heading out now, I'll text you when I'm close.",
+                isIncognito = false,
+                isPassword = false
+            )
+
+            VoiceStyleLearner.recordAiEditStarted(
+                "cant make it tonight sorry",
+                "I cannot attend this evening. My apologies."
+            )
+            VoiceStyleLearner.recordAiUndo(context, null, null)
+
+            VoiceStyleLearner.recordAiEditStarted(
+                "doesnt look right to me",
+                "It does not appear correct to me."
+            )
+            VoiceStyleLearner.recordFieldFinalized(
+                context,
+                "It doesn't look right to me.",
+                isIncognito = false,
+                isPassword = false,
+                aiModel = null,
+                prefs = null
+            )
+
+            val profileFile = java.io.File(context.filesDir, "voice_style_profile.json")
+            assertTrue(profileFile.exists(), "voice_style_profile.json should be persisted")
+
+            val voiceContext = VoiceStyleLearner.buildVoiceContext(context)
+            assertTrue(voiceContext.contains("I'm heading out now, I'll text you when I'm close."))
+            assertTrue(voiceContext.contains("It doesn't look right to me."))
+            assertTrue(voiceContext.contains("I cannot attend this evening. My apologies."))
+        } finally {
+            VoiceStyleLearner.clear(context)
+        }
+    }
+
+    @Test
+    fun `VoiceStyleLearner blocks recording in password or incognito fields`() {
+        val context = RuntimeEnvironment.getApplication()
+        VoiceStyleLearner.clear(context)
+        try {
+            VoiceStyleLearner.recordNaturalSample(
+                context,
+                "This is a private incognito message that shouldn't be saved.",
+                isIncognito = true,
+                isPassword = false
+            )
+            VoiceStyleLearner.recordNaturalSample(
+                context,
+                "My secret passphrase for the vault is stored nowhere.",
+                isIncognito = false,
+                isPassword = true
+            )
+            VoiceStyleLearner.recordFieldFinalized(
+                context,
+                "Another private text that must not be recorded at all.",
+                isIncognito = true,
+                isPassword = false
+            )
+            VoiceStyleLearner.recordFieldFinalized(
+                context,
+                "Password field content must never be learned or saved.",
+                isIncognito = false,
+                isPassword = true
+            )
+
+            assertEquals("", VoiceStyleLearner.buildVoiceContext(context))
+            val profileFile = java.io.File(context.filesDir, "voice_style_profile.json")
+            assertFalse(profileFile.exists())
+        } finally {
+            VoiceStyleLearner.clear(context)
+        }
     }
 
     @Test

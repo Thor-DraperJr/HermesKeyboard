@@ -199,8 +199,8 @@ object Defaults {
     const val PREF_OPENAI_COMPAT_URL = ""
     const val PREF_OPENAI_COMPAT_URL_FALLBACK = ""
     const val PREF_OPENAI_COMPAT_API_KEY = ""
-    const val PREF_AI_INSTRUCTION = "Edit this text into Thor's voice (ASD-STE100 style) with proper punctuation, capitalization, and spelling: active voice, simple present or past tense, one idea per sentence (under 25 words), common words, preserve meaning, no em-dashes, no emoji, no AI filler ('game changer', 'unlock', 'dive in', 'seamless', 'robust', 'leverage'), and no 'it is not X, it is Y' contrasts. Return only the edited text, nothing else."
-    const val PREF_AI_LOREBOOK = "Thor Draper Jr. — Microsoft HLS Security Solution Engineer based in Charlotte, NC. Communication style: direct, concise, active voice, short sentences, zero AI filler, no em-dashes, no 'not X, it is Y' contrasts."
+    const val PREF_AI_INSTRUCTION = "Lightly edit this text so it sounds naturally like Thor talking, with proper punctuation, capitalization, and spelling. Keep his natural contractions (don't, I'm, it's, doesn't, can't, you'd), phrasing, and casual directness. Fix typos, run-ons, and awkward grammar without making it formal or robotic. No em-dashes, no emoji, and no AI filler. Return only the edited text, nothing else."
+    const val PREF_AI_LOREBOOK = "Thor Draper Jr. — conversational, direct, natural contractions (don't, I'm, it's, can't, you'd), short clear sentences, zero AI filler, no em-dashes."
     const val PREF_AI_ALLOW_NETWORK_TOOLS = true
     const val PREF_AI_ALLOW_ACTIONS = false
     const val PREF_AI_INLINE_MODEL = "" // empty = use main AI model
