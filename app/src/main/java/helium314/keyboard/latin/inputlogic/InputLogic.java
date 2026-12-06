@@ -2569,130 +2569,18 @@ public final class InputLogic {
                         return;
                     }
 
-                    // Show preview panel instead of direct commit
-                    mLatinIME.showAiPreview(result, fClipboardUsed ? fInlineContent : null);
-                    mLatinIME.setupAiPreviewButtons(
-                        // Apply - uses current preview text (may have been tone-adjusted)
-                        () -> {
-                            android.view.View panel = helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().getAiPreviewPanel();
-                            String currentText = result;
-                            if (panel != null) {
-                                android.widget.TextView tv = panel.findViewById(helium314.keyboard.latin.R.id.ai_preview_text);
-                                if (tv != null) currentText = tv.getText().toString();
-                            }
-                            final String applyText = currentText;
-                            if (fClipboardUsed) {
-                                mConnection.replaceAllText(applyText);
-                            } else {
-                                saveAiUndo(text, hasSelection, 0);
-                                if (hasSelection) {
-                                    mConnection.commitText(applyText, 1);
-                                } else {
-                                    mConnection.replaceAllText(applyText);
-                                }
-                            }
-                            mLatinIME.hideAiPreview();
-                        },
-                        // Retry - re-run AI in-place, keep panel open
-                        () -> {
-                            mLatinIME.startAiShimmer();
-                            final helium314.keyboard.latin.ai.AiCancelRegistry.CancelHandle retryHandle =
-                                helium314.keyboard.latin.ai.AiCancelRegistry.INSTANCE.start(
-                                    helium314.keyboard.latin.utils.ToolbarKey.AI_ASSIST);
-                            new Thread(() -> {
-                                try {
-                                    final String retryResult;
-                                    if (fInlineInstruction != null) {
-                                        retryResult = helium314.keyboard.latin.ai.AiServiceSync.processInlineWithModel(fInlineContent, fInlineInstruction, aiModel, prefs, retryHandle);
-                                    } else {
-                                        retryResult = helium314.keyboard.latin.ai.AiServiceSync.processWithModel(text, aiModel, prefs, retryHandle);
-                                    }
-                                    mLatinIME.mHandler.post(() -> {
-                                        mLatinIME.stopAiShimmer();
-                                        boolean retryCancelled = helium314.keyboard.latin.ai.AiCancelRegistry.isCancelled(retryHandle);
-                                        helium314.keyboard.latin.ai.AiCancelRegistry.INSTANCE.clear(retryHandle);
-                                        if (retryCancelled) return;
-                                        // Typewrite new result into existing panel
-                                        mLatinIME.showAiPreviewInstant(retryResult);
-                                        // Re-setup buttons with new result
-                                        mLatinIME.setupAiPreviewButtons(
-                                            // Apply
-                                            () -> {
-                                                android.view.View p = helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().getAiPreviewPanel();
-                                                String ct = retryResult;
-                                                if (p != null) {
-                                                    android.widget.TextView tv2 = p.findViewById(helium314.keyboard.latin.R.id.ai_preview_text);
-                                                    if (tv2 != null) ct = tv2.getText().toString();
-                                                }
-                                                final String at = ct;
-                                                if (fClipboardUsed) {
-                                                    mConnection.replaceAllText(at);
-                                                } else {
-                                                    saveAiUndo(text, hasSelection, 0);
-                                                    if (hasSelection) {
-                                                        mConnection.commitText(at, 1);
-                                                    } else {
-                                                        mConnection.replaceAllText(at);
-                                                    }
-                                                }
-                                                mLatinIME.hideAiPreview();
-                                            },
-                                            // Retry (recursive - re-run same AI call)
-                                            () -> {
-                                                mLatinIME.startAiShimmer();
-                                                final helium314.keyboard.latin.ai.AiCancelRegistry.CancelHandle rh2 =
-                                                    helium314.keyboard.latin.ai.AiCancelRegistry.INSTANCE.start(
-                                                        helium314.keyboard.latin.utils.ToolbarKey.AI_ASSIST);
-                                                new Thread(() -> {
-                                                    try {
-                                                        final String rr2;
-                                                        if (fInlineInstruction != null) {
-                                                            rr2 = helium314.keyboard.latin.ai.AiServiceSync.processInlineWithModel(fInlineContent, fInlineInstruction, aiModel, prefs, rh2);
-                                                        } else {
-                                                            rr2 = helium314.keyboard.latin.ai.AiServiceSync.processWithModel(text, aiModel, prefs, rh2);
-                                                        }
-                                                        mLatinIME.mHandler.post(() -> {
-                                                            mLatinIME.stopAiShimmer();
-                                                            if (helium314.keyboard.latin.ai.AiCancelRegistry.isCancelled(rh2)) return;
-                                                            helium314.keyboard.latin.ai.AiCancelRegistry.INSTANCE.clear(rh2);
-                                                            mLatinIME.showAiPreviewInstant(rr2);
-                                                        });
-                                                    } catch (Exception ex2) {
-                                                        mLatinIME.mHandler.post(() -> {
-                                                            mLatinIME.stopAiShimmer();
-                                                            showAiBriefMessage("AI error: " + ex2.getMessage(), 2500);
-                                                        });
-                                                    }
-                                                }).start();
-                                            },
-                                            // Dismiss
-                                            () -> { mLatinIME.hideAiPreview(); },
-                                            // Edit
-                                            () -> { mLatinIME.hideAiPreview(); },
-                                            retryResult
-                                        );
-                                    });
-                                } catch (Exception ex) {
-                                    mLatinIME.mHandler.post(() -> {
-                                        mLatinIME.stopAiShimmer();
-                                        showAiBriefMessage("AI error: " + ex.getMessage(), 2500);
-                                    });
-                                }
-                            }).start();
-                        },
-                        // Dismiss
-                        () -> {
-                            mLatinIME.hideAiPreview();
-                        },
-                        // Edit - go back to keyboard to edit prompt
-                        () -> {
-                            mLatinIME.hideAiPreview();
-                        },
-                        // Result text for copy
-                        result,
-                        // Clipboard context for tone chips
-                        fClipboardUsed ? fInlineContent : null
-                    );
+                    // Apply directly in place; 10-second Undo icon swap on AI_ASSIST lets the user revert in one tap
+                    if (fClipboardUsed) {
+                        saveAiUndo("", false, 0);
+                        mConnection.replaceAllText(result);
+                    } else {
+                        saveAiUndo(text, hasSelection, 0);
+                        if (hasSelection) {
+                            mConnection.commitText(result, 1);
+                        } else {
+                            mConnection.replaceAllText(result);
+                        }
+                    }
                 });
             } catch (Exception e) {
                 mLatinIME.mHandler.post(() -> {

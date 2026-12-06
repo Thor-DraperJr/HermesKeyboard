@@ -4,8 +4,11 @@ import helium314.keyboard.latin.ai.tools.AiToolCatalog
 import helium314.keyboard.latin.ai.tools.GitHubTool
 import helium314.keyboard.latin.ai.tools.ToolContext
 import helium314.keyboard.latin.ai.tools.ToolGate
+import helium314.keyboard.latin.common.Constants.Separators
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.ToolbarKey
+import helium314.keyboard.latin.utils.defaultPinnedToolbarPref
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.runner.RunWith
@@ -51,6 +54,9 @@ class HermesKeyboardCustomizationsTest {
     fun `Defaults encode Thor ASD-STE100 communication rules and reply alias`() {
         assertTrue(Defaults.PREF_AI_ALLOW_NETWORK_TOOLS)
         assertTrue(Defaults.PREF_AI_INSTRUCTION.contains("ASD-STE100"))
+        assertTrue(Defaults.PREF_AI_INSTRUCTION.contains("punctuation"))
+        assertTrue(Defaults.PREF_AI_INSTRUCTION.contains("capitalization"))
+        assertTrue(Defaults.PREF_AI_INSTRUCTION.contains("spelling"))
         assertTrue(Defaults.PREF_AI_LOREBOOK.contains("Thor Draper Jr."))
 
         val aliases = JSONArray(Defaults.PREF_AI_PROMPT_ALIASES)
@@ -67,5 +73,21 @@ class HermesKeyboardCustomizationsTest {
         assertEquals("copilot:claude-haiku-5.5", Defaults.PREF_AI_MODEL)
         assertTrue(AiServiceSync.CLOUD_MODELS.any { it.second == "copilot:claude-haiku-5.5" })
         assertTrue(AiServiceSync.CLOUD_MODELS.any { it.second == "copilot:gemini-4-argon" })
+    }
+
+    @Test
+    fun `defaultPinnedToolbarPref pins only AI_ASSIST`() {
+        val pinned = defaultPinnedToolbarPref.split(Separators.ENTRY).mapNotNull { entry ->
+            val parts = entry.split(Separators.KV)
+            if (parts.size == 2 && parts[1] == "true") ToolbarKey.valueOf(parts[0]) else null
+        }.toSet()
+
+        assertEquals(setOf(ToolbarKey.AI_ASSIST), pinned)
+        assertFalse(ToolbarKey.AI_CONVERSATION in pinned)
+        assertFalse(ToolbarKey.AI_SLOT_1 in pinned)
+        assertFalse(ToolbarKey.AI_SLOT_2 in pinned)
+        assertFalse(ToolbarKey.AI_CLIPBOARD in pinned)
+        assertFalse(ToolbarKey.AI_TONE in pinned)
+        assertFalse(ToolbarKey.AI_VOICE in pinned)
     }
 }

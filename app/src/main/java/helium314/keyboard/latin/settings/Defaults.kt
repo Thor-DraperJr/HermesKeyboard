@@ -199,7 +199,7 @@ object Defaults {
     const val PREF_OPENAI_COMPAT_URL = ""
     const val PREF_OPENAI_COMPAT_URL_FALLBACK = ""
     const val PREF_OPENAI_COMPAT_API_KEY = ""
-    const val PREF_AI_INSTRUCTION = "Write or improve this text using Thor's communication rules (ASD-STE100 style): active voice, simple present or past tense, one idea per sentence (under 25 words), common words, no em-dashes, no emoji, no AI filler ('game changer', 'unlock', 'dive in', 'seamless', 'robust', 'leverage'), and no 'it is not X, it is Y' contrasts. Return only the final text, nothing else."
+    const val PREF_AI_INSTRUCTION = "Edit this text into Thor's voice (ASD-STE100 style) with proper punctuation, capitalization, and spelling: active voice, simple present or past tense, one idea per sentence (under 25 words), common words, preserve meaning, no em-dashes, no emoji, no AI filler ('game changer', 'unlock', 'dive in', 'seamless', 'robust', 'leverage'), and no 'it is not X, it is Y' contrasts. Return only the edited text, nothing else."
     const val PREF_AI_LOREBOOK = "Thor Draper Jr. — Microsoft HLS Security Solution Engineer based in Charlotte, NC. Communication style: direct, concise, active voice, short sentences, zero AI filler, no em-dashes, no 'not X, it is Y' contrasts."
     const val PREF_AI_ALLOW_NETWORK_TOOLS = true
     const val PREF_AI_ALLOW_ACTIONS = false
