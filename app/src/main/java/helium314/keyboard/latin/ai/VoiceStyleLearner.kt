@@ -245,6 +245,24 @@ object VoiceStyleLearner {
         }
     }
 
+    private fun areRelatedTexts(a: String, b: String): Boolean {
+        val wordsA = a.lowercase().split(Regex("[^a-z0-9']+")).filter { it.length >= 2 }.toSet()
+        val wordsB = b.lowercase().split(Regex("[^a-z0-9']+")).filter { it.length >= 2 }.toSet()
+        if (wordsA.isEmpty() || wordsB.isEmpty()) return false
+        val overlap = wordsA.intersect(wordsB).size
+        val minSize = minOf(wordsA.size, wordsB.size)
+        return overlap.toDouble() / minSize.toDouble() >= 0.25
+    }
+
+    @JvmStatic
+    fun clearActiveAiEdit() {
+        synchronized(lock) {
+            hasActiveAiEdit = false
+            lastAiBefore = ""
+            lastAiAfter = ""
+        }
+    }
+
     @JvmStatic
     fun recordAiEditStarted(rawBefore: String, aiAfter: String) {
         val trimmedAfter = aiAfter.trim()
@@ -324,11 +342,23 @@ object VoiceStyleLearner {
                     val cleanFinal = sanitizeSample(trimmedFinal)
                     if (cleanAfter != null && cleanFinal != null && cleanFinal != cleanAfter) {
                         val profile = loadProfile(context)
-                        profile.corrections.add(cleanAfter to cleanFinal)
-                        profile.pendingEvents += 1
-                        saveProfile(context, profile)
-                        shouldDistill = true
-                        forceDistill = true
+                        if (areRelatedTexts(cleanAfter, cleanFinal)) {
+                            profile.corrections.add(cleanAfter to cleanFinal)
+                            profile.pendingEvents += 1
+                            saveProfile(context, profile)
+                            shouldDistill = true
+                            forceDistill = true
+                        } else {
+                            if (profile.naturalSamples.lastOrNull() != cleanFinal) {
+                                profile.naturalSamples.remove(cleanFinal)
+                                profile.naturalSamples.add(cleanFinal)
+                                profile.pendingEvents += 1
+                                saveProfile(context, profile)
+                            }
+                            if (profile.pendingEvents >= DISTILL_PENDING_THRESHOLD) {
+                                shouldDistill = true
+                            }
+                        }
                     }
                 } else if (before.isNotBlank()) {
                     val cleanBefore = sanitizeSample(before)

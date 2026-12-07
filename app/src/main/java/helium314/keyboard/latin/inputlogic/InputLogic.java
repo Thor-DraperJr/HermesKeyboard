@@ -2567,7 +2567,7 @@ public final class InputLogic {
             if (!pauseEnabled) return;
             final Runnable pauseRunnable = this::runAutoPolishOnPause;
             mAutoPolishPauseRunnable = pauseRunnable;
-            mLatinIME.mHandler.postDelayed(pauseRunnable, 900L);
+            mLatinIME.mHandler.postDelayed(pauseRunnable, 600L);
         } catch (Exception ignored) {}
     }
 
