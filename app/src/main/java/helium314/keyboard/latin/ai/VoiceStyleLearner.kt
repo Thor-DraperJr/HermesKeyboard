@@ -149,6 +149,29 @@ object VoiceStyleLearner {
     /**
      * Decide whether pressing the keyboard Send key should run auto-polish before sending.
      */
+    private val CHAT_OR_SOCIAL_PACKAGES = setOf(
+        "com.google.android.apps.messaging",
+        "com.samsung.android.messaging",
+        "com.discord",
+        "com.twitter.android",
+        "com.whatsapp",
+        "com.whatsapp.w4b",
+        "com.microsoft.teams",
+        "com.Slack",
+        "org.telegram.messenger",
+        "org.thoughtcrime.securesms",
+        "com.facebook.orca",
+        "com.instagram.android",
+        "com.linkedin.android",
+        "com.reddit.frontpage"
+    )
+
+    @JvmStatic
+    fun isChatOrSocialApp(packageName: String?): Boolean {
+        val pkg = packageName?.trim() ?: return false
+        return pkg in CHAT_OR_SOCIAL_PACKAGES
+    }
+
     @JvmStatic
     fun shouldAutoPolishOnSend(
         text: String,

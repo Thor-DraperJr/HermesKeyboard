@@ -390,4 +390,27 @@ class HermesKeyboardCustomizationsTest {
             )
         )
     }
+
+    @Test
+    fun `HermesScreenContextService matches Send and Post labels safely and identifies chat apps`() {
+        assertTrue(HermesScreenContextService.isSendOrPostLabel("Send"))
+        assertTrue(HermesScreenContextService.isSendOrPostLabel("Send SMS"))
+        assertTrue(HermesScreenContextService.isSendOrPostLabel("Send RCS"))
+        assertTrue(HermesScreenContextService.isSendOrPostLabel("Send message"))
+        assertTrue(HermesScreenContextService.isSendOrPostLabel("Post"))
+        assertTrue(HermesScreenContextService.isSendOrPostLabel("Reply"))
+
+        assertFalse(HermesScreenContextService.isSendOrPostLabel("Send voice message"))
+        assertFalse(HermesScreenContextService.isSendOrPostLabel("Send attachment"))
+        assertFalse(HermesScreenContextService.isSendOrPostLabel("Send location"))
+        assertFalse(HermesScreenContextService.isSendOrPostLabel("Repost"))
+        assertFalse(HermesScreenContextService.isSendOrPostLabel("Create post"))
+        assertFalse(HermesScreenContextService.isSendOrPostLabel(""))
+        assertFalse(HermesScreenContextService.isSendOrPostLabel(null))
+
+        assertTrue(VoiceStyleLearner.isChatOrSocialApp("com.google.android.apps.messaging"))
+        assertTrue(VoiceStyleLearner.isChatOrSocialApp("com.discord"))
+        assertTrue(VoiceStyleLearner.isChatOrSocialApp("com.twitter.android"))
+        assertFalse(VoiceStyleLearner.isChatOrSocialApp("com.android.chrome"))
+    }
 }

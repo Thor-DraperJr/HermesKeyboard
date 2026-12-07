@@ -1078,8 +1078,17 @@ public final class InputLogic {
                 // performEditorAction.
                 performEditorAction(imeOptionsActionId);
             } else {
-                // No action label, and the action from imeOptions is NONE: this is a regular
-                // enter key that should input a carriage return.
+                // No action label, and the action from imeOptions is NONE.
+                // In messaging/social apps (Messages, Discord, X, etc.), let unshifted Enter
+                // act as one-tap Polish & Send/Post via HermesScreenContextService.
+                // Shift+Enter always inserts a regular newline.
+                final int shiftMode = KeyboardSwitcher.getInstance().getKeyboardShiftMode();
+                final boolean isManualShift = shiftMode == WordComposer.CAPS_MODE_MANUAL_SHIFTED
+                        || shiftMode == WordComposer.CAPS_MODE_MANUAL_SHIFT_LOCKED;
+                if (!isManualShift && tryPolishAndSendViaAccessibility(editorInfo)) {
+                    return;
+                }
+                // Regular enter key: input a carriage return.
                 handleNonSpecialCharacterEvent(event, inputTransaction, handler);
             }
         } else {
@@ -2265,6 +2274,139 @@ public final class InputLogic {
         return settings.isWordCodePoint(firstCodePoint)
                 && Constants.CODE_SINGLE_QUOTE != firstCodePoint
                 && Constants.CODE_DASH != firstCodePoint;
+    }
+
+    /**
+     * In messaging/social apps where the app sets IME_FLAG_NO_ENTER_ACTION (e.g. Google Messages,
+     * Discord, X), pressing the keyboard's bottom-right Enter key polishes the draft and clicks
+     * the app's Send/Post button via HermesScreenContextService.
+     */
+    private boolean tryPolishAndSendViaAccessibility(final EditorInfo editorInfo) {
+        if (editorInfo == null || mLatinIME == null || !mConnection.isConnected()) return false;
+        if (!helium314.keyboard.latin.ai.HermesScreenContextService.isConnected()) return false;
+        final SettingsValues sv = Settings.getValues();
+        if (sv != null && sv.mIncognitoModeEnabled) return false;
+        if (isPasswordField() || isNonProseField()) return false;
+
+        final String pkg = editorInfo.packageName;
+        final int maskedAction = editorInfo.imeOptions & EditorInfo.IME_MASK_ACTION;
+        final boolean isSendCandidateApp = maskedAction == EditorInfo.IME_ACTION_SEND
+                || helium314.keyboard.latin.ai.VoiceStyleLearner.isChatOrSocialApp(pkg);
+        if (!isSendCandidateApp) return false;
+
+        final android.content.SharedPreferences prefs =
+                helium314.keyboard.latin.utils.DeviceProtectedUtils.getSharedPreferences(mLatinIME);
+        final boolean autoPolishEnabled = prefs.getBoolean(
+                Settings.PREF_AI_AUTO_POLISH_ON_SEND,
+                helium314.keyboard.latin.settings.Defaults.PREF_AI_AUTO_POLISH_ON_SEND);
+        if (!autoPolishEnabled) return false;
+
+        if (mAiSendInFlight) {
+            cancelPendingAiSend();
+            recordFieldForVoiceLearning();
+            mLastTrackedFieldText = "";
+            dispatchAccessibilitySendOrFallback(pkg);
+            return true;
+        }
+
+        final String currentFieldText = readCurrentFieldText(5000);
+        if (currentFieldText.trim().isEmpty()) {
+            return false;
+        }
+
+        cancelAutoPolishOnPause();
+        final String aiModel = mLatinIME.getAiAssistModel();
+        if (isAiModelReady(aiModel) && helium314.keyboard.latin.ai.VoiceStyleLearner.shouldAutoPolishOnSend(
+                currentFieldText, mLastAiPolishedText, true, false, false)) {
+            mConnection.finishComposingText();
+            final String originalText = currentFieldText;
+            mAiSendInFlight = true;
+            mLatinIME.setAiProcessing(true);
+            final helium314.keyboard.latin.ai.AiCancelRegistry.CancelHandle handle =
+                    helium314.keyboard.latin.ai.AiCancelRegistry.INSTANCE.start(
+                            helium314.keyboard.latin.utils.ToolbarKey.AI_ASSIST);
+            mAiSendCancelHandle = handle;
+            final java.util.concurrent.atomic.AtomicBoolean sent =
+                    new java.util.concurrent.atomic.AtomicBoolean(false);
+            mAiSendSent = sent;
+            final Runnable timeoutRunnable = () -> {
+                if (!sent.compareAndSet(false, true)) return;
+                cancelAiSendHandle(handle);
+                mAiSendInFlight = false;
+                mAiSendCancelHandle = null;
+                mAiSendTimeoutRunnable = null;
+                mAiSendSent = null;
+                mLatinIME.setAiProcessing(false);
+                recordFieldForVoiceLearning();
+                mLastTrackedFieldText = "";
+                dispatchAccessibilitySendOrFallback(pkg);
+            };
+            mAiSendTimeoutRunnable = timeoutRunnable;
+            mLatinIME.mHandler.postDelayed(timeoutRunnable, 3500L);
+
+            new Thread(() -> {
+                try {
+                    final String result = helium314.keyboard.latin.ai.AiServiceSync.processWithModel(
+                            originalText, aiModel, prefs, handle);
+                    mLatinIME.mHandler.post(() -> {
+                        mLatinIME.mHandler.removeCallbacks(timeoutRunnable);
+                        if (!sent.compareAndSet(false, true)) return;
+                        mAiSendInFlight = false;
+                        mAiSendCancelHandle = null;
+                        mAiSendTimeoutRunnable = null;
+                        mAiSendSent = null;
+                        mLatinIME.setAiProcessing(false);
+                        helium314.keyboard.latin.ai.AiCancelRegistry.INSTANCE.clear(handle);
+                        if (mConnection.isConnected() && result != null && !result.trim().isEmpty()) {
+                            mConnection.replaceAllText(result);
+                            mLastAiPolishedText = result;
+                            mLastTrackedFieldText = "";
+                            try {
+                                helium314.keyboard.latin.ai.VoiceStyleLearner.recordAiEditStarted(
+                                        originalText, result);
+                                helium314.keyboard.latin.ai.VoiceStyleLearner.recordFieldFinalized(
+                                        mLatinIME, result, false, false, aiModel, prefs);
+                            } catch (Exception ignored) {}
+                            // Brief delay so the target app's EditText commits the replaced text before Send click
+                            mLatinIME.mHandler.postDelayed(() -> dispatchAccessibilitySendOrFallback(pkg), 45L);
+                        } else {
+                            recordFieldForVoiceLearning();
+                            mLastTrackedFieldText = "";
+                            dispatchAccessibilitySendOrFallback(pkg);
+                        }
+                    });
+                } catch (Exception e) {
+                    mLatinIME.mHandler.post(() -> {
+                        mLatinIME.mHandler.removeCallbacks(timeoutRunnable);
+                        if (!sent.compareAndSet(false, true)) return;
+                        mAiSendInFlight = false;
+                        mAiSendCancelHandle = null;
+                        mAiSendTimeoutRunnable = null;
+                        mAiSendSent = null;
+                        mLatinIME.setAiProcessing(false);
+                        helium314.keyboard.latin.ai.AiCancelRegistry.INSTANCE.clear(handle);
+                        recordFieldForVoiceLearning();
+                        mLastTrackedFieldText = "";
+                        dispatchAccessibilitySendOrFallback(pkg);
+                    });
+                }
+            }, "HermesAutoPolishA11ySend").start();
+            return true;
+        }
+
+        // Short or already-polished message: click Send/Post right away
+        mConnection.finishComposingText();
+        recordFieldForVoiceLearning();
+        mLastTrackedFieldText = "";
+        return dispatchAccessibilitySendOrFallback(pkg);
+    }
+
+    private boolean dispatchAccessibilitySendOrFallback(final String targetPackage) {
+        if (helium314.keyboard.latin.ai.HermesScreenContextService.clickSendOrPostButton(targetPackage)) {
+            return true;
+        }
+        mConnection.performEditorAction(EditorInfo.IME_ACTION_SEND);
+        return false;
     }
 
     /**

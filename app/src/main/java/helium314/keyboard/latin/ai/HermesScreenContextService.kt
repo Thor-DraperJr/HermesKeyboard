@@ -43,6 +43,119 @@ class HermesScreenContextService : AccessibilityService() {
             "Call", "Video call", "Delivered", "Read", "Sent", "Now"
         )
 
+        private val SEND_EXACT_LABELS = setOf(
+            "send", "send sms", "send mms", "send rcs", "send message", "send text",
+            "send reply", "send chat", "send comment", "send direct message", "send dm",
+            "post", "post reply", "reply", "tweet"
+        )
+
+        private val SEND_EXCLUDED_SUBSTRINGS = listOf(
+            "feedback", "money", "location", "photo", "image", "voice", "audio",
+            "file", "attach", "gift", "sticker", "gif", "repost", "create post",
+            "new post", "share post", "video", "camera", "contact", "poll"
+        )
+
+        @JvmStatic
+        fun isConnected(): Boolean = instance != null
+
+        @JvmStatic
+        fun isSendOrPostLabel(label: String?): Boolean {
+            val norm = label?.trim()?.lowercase()?.replace(Regex("\\s+"), " ") ?: return false
+            if (norm.isEmpty() || norm.length > 32) return false
+            if (SEND_EXCLUDED_SUBSTRINGS.any { norm.contains(it) }) return false
+            if (norm in SEND_EXACT_LABELS) return true
+            if (norm.startsWith("send sms") || norm.startsWith("send rcs") || norm.startsWith("send mms")
+                || norm.startsWith("send message") || norm.startsWith("send to ")
+                || norm.startsWith("post ")
+            ) {
+                return true
+            }
+            return false
+        }
+
+        @JvmStatic
+        fun clickSendOrPostButton(targetPackage: String?): Boolean {
+            val svc = instance ?: return false
+            return try {
+                val roots = mutableListOf<AccessibilityNodeInfo>()
+                svc.rootInActiveWindow?.let { roots.add(it) }
+                try {
+                    for (win in svc.windows) {
+                        val r = win.root ?: continue
+                        val pkg = r.packageName?.toString() ?: ""
+                        if (pkg.startsWith("helium314.keyboard") || pkg == "com.android.systemui") continue
+                        if (roots.none { it == r }) roots.add(r)
+                    }
+                } catch (_: Exception) {}
+
+                val prioritized = if (!targetPackage.isNullOrBlank()) {
+                    roots.sortedByDescending { it.packageName?.toString() == targetPackage }
+                } else {
+                    roots
+                }
+
+                val candidates = mutableListOf<SendCandidate>()
+                for (root in prioritized) {
+                    val pkg = root.packageName?.toString() ?: ""
+                    if (pkg.startsWith("helium314.keyboard") || pkg == "com.android.systemui") continue
+                    collectSendCandidates(root, pkg == targetPackage, candidates)
+                }
+                val best = candidates.maxByOrNull { it.score } ?: return false
+                best.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        private fun collectSendCandidates(
+            node: AccessibilityNodeInfo?,
+            packageMatches: Boolean,
+            out: MutableList<SendCandidate>
+        ) {
+            if (node == null || !node.isVisibleToUser) return
+            val desc = node.contentDescription?.toString()?.trim()
+            val text = node.text?.toString()?.trim()
+            val matchedLabel = when {
+                isSendOrPostLabel(desc) -> desc!!
+                isSendOrPostLabel(text) -> text!!
+                else -> null
+            }
+            if (matchedLabel != null && !node.isEditable) {
+                val clickable = findClickableSelfOrParent(node)
+                if (clickable != null && clickable.isEnabled) {
+                    val rect = Rect()
+                    clickable.getBoundsInScreen(rect)
+                    if (rect.width() > 0 && rect.height() > 0) {
+                        val norm = matchedLabel.lowercase()
+                        var score = 0
+                        if (packageMatches) score += 1000
+                        if (norm.startsWith("send")) score += 300
+                        else if (norm == "post" || norm == "post reply") score += 250
+                        else if (norm == "reply") score += 150
+                        score += (rect.right / 4)
+                        out.add(SendCandidate(clickable, score))
+                    }
+                }
+            }
+            val count = node.childCount
+            for (i in 0 until count) {
+                collectSendCandidates(node.getChild(i), packageMatches, out)
+            }
+        }
+
+        private data class SendCandidate(val node: AccessibilityNodeInfo, val score: Int)
+
+        private fun findClickableSelfOrParent(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            var cur: AccessibilityNodeInfo? = node
+            var depth = 0
+            while (cur != null && depth < 4) {
+                if (cur.isClickable && cur.isEnabled) return cur
+                cur = cur.parent
+                depth++
+            }
+            return null
+        }
+
         @JvmStatic
         fun captureVisibleConversation(): String? {
             val svc = instance ?: return null
