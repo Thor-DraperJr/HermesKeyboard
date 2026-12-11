@@ -146,6 +146,12 @@ object VoiceStyleLearner {
     const val AUTO_POLISH_PAUSE_INSTRUCTION =
         "Preserve incomplete sentences without inventing new words; only fix spelling, punctuation, capitalization, and natural phrasing of what is already written."
 
+    const val DISTILL_META_PROMPT =
+        "Summarize Thor's writing voice habits (tone, word choice, contractions, sentence rhythm, and style preferences) in <= 500 characters based on these samples, corrections, and undos. Raw mobile drafts naturally contain typos, missing apostrophes, uncapitalized words, and accidental periods — ignore all mechanical typing errors and NEVER instruct preserving typos, misspellings, missing apostrophes, missing capitalization, or broken punctuation. Always allow spelling, punctuation, and capitalization fixes. Return only the summary text, nothing else."
+
+    const val VOICE_CONTEXT_GUARDRAIL =
+        "Apply this voice profile to tone, word choice, and contractions only. Always fix spelling, typos, missing apostrophes, wrong words, capitalization, and broken punctuation (such as accidental mid-sentence periods) — never preserve typos."
+
     /**
      * Decide whether pressing the keyboard Send key should run auto-polish before sending.
      */
@@ -433,11 +439,12 @@ object VoiceStyleLearner {
 
         val sb = StringBuilder()
         sb.append("Learned voice profile for Thor:")
+        sb.append("\n").append(VOICE_CONTEXT_GUARDRAIL)
         if (profile.learnedProfile.isNotBlank()) {
             sb.append("\n").append(profile.learnedProfile.trim())
         }
         if (profile.naturalSamples.isNotEmpty()) {
-            sb.append("\nRecent natural samples of how Thor writes:")
+            sb.append("\nRecent raw mobile drafts (tone/vocabulary reference only; ignore typos and missing punctuation):")
             for (sample in profile.naturalSamples.takeLast(5)) {
                 sb.append("\n- ").append(sample)
             }
@@ -518,11 +525,10 @@ object VoiceStyleLearner {
                     }
                 }
 
-                val metaPrompt = "Summarize Thor's writing voice habits (contractions, tone, punctuation, phrasing, and what NOT to change) in <= 500 characters based on these samples, corrections, and undos. Be concrete and concise. Return only the summary text, nothing else."
                 val result = AiServiceSync.processWithModelAndInstruction(
                     text = inputBuilder.toString().trim(),
                     aiModel = aiModel,
-                    instruction = metaPrompt,
+                    instruction = DISTILL_META_PROMPT,
                     prefs = prefs,
                     cancelHandle = null,
                     includeVoiceContext = false

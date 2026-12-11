@@ -133,9 +133,11 @@ class HermesKeyboardCustomizationsTest {
             assertTrue(profileFile.exists(), "voice_style_profile.json should be persisted")
 
             val voiceContext = VoiceStyleLearner.buildVoiceContext(context)
+            assertTrue(voiceContext.contains(VoiceStyleLearner.VOICE_CONTEXT_GUARDRAIL))
             assertTrue(voiceContext.contains("I'm heading out now, I'll text you when I'm close."))
             assertTrue(voiceContext.contains("It doesn't look right to me."))
             assertTrue(voiceContext.contains("I cannot attend this evening. My apologies."))
+            assertTrue(VoiceStyleLearner.DISTILL_META_PROMPT.contains("NEVER instruct preserving typos"))
         } finally {
             VoiceStyleLearner.clear(context)
         }
