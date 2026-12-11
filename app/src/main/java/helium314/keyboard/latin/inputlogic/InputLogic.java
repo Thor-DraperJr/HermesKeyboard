@@ -1078,17 +1078,9 @@ public final class InputLogic {
                 // performEditorAction.
                 performEditorAction(imeOptionsActionId);
             } else {
-                // No action label, and the action from imeOptions is NONE.
-                // In messaging/social apps (Messages, Discord, X, etc.), let unshifted Enter
-                // act as one-tap Polish & Send/Post via HermesScreenContextService.
-                // Shift+Enter always inserts a regular newline.
-                final int shiftMode = KeyboardSwitcher.getInstance().getKeyboardShiftMode();
-                final boolean isManualShift = shiftMode == WordComposer.CAPS_MODE_MANUAL_SHIFTED
-                        || shiftMode == WordComposer.CAPS_MODE_MANUAL_SHIFT_LOCKED;
-                if (!isManualShift && tryPolishAndSendViaAccessibility(editorInfo)) {
-                    return;
-                }
-                // Regular enter key: input a carriage return.
+                // No action label, and the action from imeOptions is NONE: this is a regular
+                // enter key that should input a carriage return (Polish & Send lives on the
+                // Hermes head AI_ASSIST toolbar button so Enter can freely add newlines).
                 handleNonSpecialCharacterEvent(event, inputTransaction, handler);
             }
         } else {
@@ -2277,29 +2269,31 @@ public final class InputLogic {
     }
 
     /**
-     * In messaging/social apps where the app sets IME_FLAG_NO_ENTER_ACTION (e.g. Google Messages,
-     * Discord, X), pressing the keyboard's bottom-right Enter key polishes the draft and clicks
-     * the app's Send/Post button via HermesScreenContextService.
+     * In messaging/social apps (e.g. Google Messages, Discord, X), tapping the Hermes head
+     * (AI_ASSIST) polishes the draft and clicks the app's Send/Post button via
+     * HermesScreenContextService (or falls back to IME_ACTION_SEND).
      */
-    private boolean tryPolishAndSendViaAccessibility(final EditorInfo editorInfo) {
+    private boolean tryPolishAndSendViaAccessibility(final EditorInfo editorInfo, final boolean explicitTrigger) {
         if (editorInfo == null || mLatinIME == null || !mConnection.isConnected()) return false;
-        if (!helium314.keyboard.latin.ai.HermesScreenContextService.isConnected()) return false;
         final SettingsValues sv = Settings.getValues();
         if (sv != null && sv.mIncognitoModeEnabled) return false;
         if (isPasswordField() || isNonProseField()) return false;
 
         final String pkg = editorInfo.packageName;
         final int maskedAction = editorInfo.imeOptions & EditorInfo.IME_MASK_ACTION;
-        final boolean isSendCandidateApp = maskedAction == EditorInfo.IME_ACTION_SEND
-                || helium314.keyboard.latin.ai.VoiceStyleLearner.isChatOrSocialApp(pkg);
-        if (!isSendCandidateApp) return false;
+        final boolean isSendAction = maskedAction == EditorInfo.IME_ACTION_SEND;
+        final boolean isChatOrSocial = helium314.keyboard.latin.ai.VoiceStyleLearner.isChatOrSocialApp(pkg);
+        if (!isSendAction && !isChatOrSocial) return false;
+        if (!isSendAction && !helium314.keyboard.latin.ai.HermesScreenContextService.isConnected()) return false;
 
         final android.content.SharedPreferences prefs =
                 helium314.keyboard.latin.utils.DeviceProtectedUtils.getSharedPreferences(mLatinIME);
-        final boolean autoPolishEnabled = prefs.getBoolean(
-                Settings.PREF_AI_AUTO_POLISH_ON_SEND,
-                helium314.keyboard.latin.settings.Defaults.PREF_AI_AUTO_POLISH_ON_SEND);
-        if (!autoPolishEnabled) return false;
+        if (!explicitTrigger) {
+            final boolean autoPolishEnabled = prefs.getBoolean(
+                    Settings.PREF_AI_AUTO_POLISH_ON_SEND,
+                    helium314.keyboard.latin.settings.Defaults.PREF_AI_AUTO_POLISH_ON_SEND);
+            if (!autoPolishEnabled) return false;
+        }
 
         if (mAiSendInFlight) {
             cancelPendingAiSend();
@@ -2316,8 +2310,13 @@ public final class InputLogic {
 
         cancelAutoPolishOnPause();
         final String aiModel = mLatinIME.getAiAssistModel();
-        if (isAiModelReady(aiModel) && helium314.keyboard.latin.ai.VoiceStyleLearner.shouldAutoPolishOnSend(
-                currentFieldText, mLastAiPolishedText, true, false, false)) {
+        final boolean alreadyPolished = mLastAiPolishedText != null
+                && currentFieldText.trim().equals(mLastAiPolishedText.trim());
+        final boolean shouldPolish = explicitTrigger
+                ? !alreadyPolished
+                : helium314.keyboard.latin.ai.VoiceStyleLearner.shouldAutoPolishOnSend(
+                        currentFieldText, mLastAiPolishedText, true, false, false);
+        if (isAiModelReady(aiModel) && shouldPolish) {
             mConnection.finishComposingText();
             final String originalText = currentFieldText;
             mAiSendInFlight = true;
@@ -2965,6 +2964,15 @@ public final class InputLogic {
 
     private void handleAiAssist() {
         cancelAutoPolishOnPause();
+        // If Polish & Send is already in flight, a second tap sends immediately
+        if (mAiSendInFlight) {
+            final EditorInfo editorInfo = mLatinIME != null ? mLatinIME.getCurrentInputEditorInfo() : null;
+            cancelPendingAiSend();
+            recordFieldForVoiceLearning();
+            mLastTrackedFieldText = "";
+            dispatchAccessibilitySendOrFallback(editorInfo != null ? editorInfo.packageName : null);
+            return;
+        }
         // If undo is available, perform undo instead
         if (hasAiUndo()) {
             performAiUndo();
@@ -3086,6 +3094,12 @@ public final class InputLogic {
         if (mInlineInstructionMode) {
             mInlineInstructionMode = false;
             mLatinIME.setInlineInstructionMode(false);
+        }
+
+        // In chat/social apps, tapping the Hermes head on normal draft text performs one-tap Polish & Send
+        if (!hasSelection && fInlineInstruction == null && !text.trim().isEmpty()
+                && tryPolishAndSendViaAccessibility(mLatinIME.getCurrentInputEditorInfo(), true)) {
+            return;
         }
 
         mAiProcessing = true;
