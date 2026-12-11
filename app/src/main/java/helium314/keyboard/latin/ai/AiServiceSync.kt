@@ -377,6 +377,18 @@ object AiServiceSync {
 
     private const val COPILOT_CHAT_URL = "https://api.githubcopilot.com/chat/completions"
 
+    /**
+     * Single-shot keyboard polish calls must finish well inside the 3.5s Send timeout.
+     * Gemini 3.x/4.x models on GitHub Copilot default to high reasoning_tokens (~6-7s),
+     * so request low reasoning effort for fast inline polish.
+     */
+    @JvmStatic
+    fun fastCopilotReasoningEffort(endpoint: String, model: String): String? {
+        if (!endpoint.contains("githubcopilot.com")) return null
+        val lower = model.lowercase()
+        return if (lower.startsWith("gemini-3.") || lower.startsWith("gemini-4")) "low" else null
+    }
+
     private fun applyCopilotHeaders(conn: HttpURLConnection, endpoint: String) {
         if (endpoint.contains("githubcopilot.com")) {
             conn.setRequestProperty("Editor-Version", "vscode/1.104.1")
@@ -952,6 +964,7 @@ object AiServiceSync {
         val url = URL(endpoint)
         val body = JSONObject().apply {
             put("model", model)
+            fastCopilotReasoningEffort(endpoint, model)?.let { put("reasoning_effort", it) }
             put("messages", JSONArray().put(
                 JSONObject().apply {
                     put("role", "user")

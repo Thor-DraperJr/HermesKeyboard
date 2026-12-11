@@ -76,6 +76,9 @@ class HermesKeyboardCustomizationsTest {
         assertEquals("copilot:claude-haiku-5.5", Defaults.PREF_AI_MODEL)
         assertTrue(AiServiceSync.CLOUD_MODELS.any { it.second == "copilot:claude-haiku-5.5" })
         assertTrue(AiServiceSync.CLOUD_MODELS.any { it.second == "copilot:gemini-4-argon" })
+        assertEquals("low", AiServiceSync.fastCopilotReasoningEffort("https://api.githubcopilot.com/chat/completions", "gemini-3.8-flash"))
+        assertEquals("low", AiServiceSync.fastCopilotReasoningEffort("https://api.githubcopilot.com/chat/completions", "gemini-4-argon"))
+        assertEquals(null, AiServiceSync.fastCopilotReasoningEffort("https://api.githubcopilot.com/chat/completions", "claude-haiku-5.5"))
     }
 
     @Test
