@@ -2397,15 +2397,23 @@ public final class InputLogic {
         mConnection.finishComposingText();
         recordFieldForVoiceLearning();
         mLastTrackedFieldText = "";
-        return dispatchAccessibilitySendOrFallback(pkg);
+        return dispatchAccessibilitySendOrFallback(pkg, isSendAction);
+    }
+
+    public static boolean isSendDispatchHandled(final boolean clickedViaAccessibility, final boolean isSendAction) {
+        return clickedViaAccessibility || isSendAction;
     }
 
     private boolean dispatchAccessibilitySendOrFallback(final String targetPackage) {
-        if (helium314.keyboard.latin.ai.HermesScreenContextService.clickSendOrPostButton(targetPackage)) {
-            return true;
+        return dispatchAccessibilitySendOrFallback(targetPackage, false);
+    }
+
+    private boolean dispatchAccessibilitySendOrFallback(final String targetPackage, final boolean isSendAction) {
+        final boolean clicked = helium314.keyboard.latin.ai.HermesScreenContextService.clickSendOrPostButton(targetPackage);
+        if (!clicked) {
+            mConnection.performEditorAction(EditorInfo.IME_ACTION_SEND);
         }
-        mConnection.performEditorAction(EditorInfo.IME_ACTION_SEND);
-        return false;
+        return isSendDispatchHandled(clicked, isSendAction);
     }
 
     /**

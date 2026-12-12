@@ -106,7 +106,7 @@
     <string name="ai_prompt_hint">Describe what this model should do, then press AI Prompt to generate a professional instruction.</string>
     <string name="ai_slot_title">Hermes AI: Slot %d</string>
     <string name="ai_slot_cleared">Slot %d cleared</string>
-    <string name="ai_slot_assigned">Slot %d: %s</string>
+    <string name="ai_slot_assigned">Slot %1$d: %2$s</string>
     <string name="ai_slot_none">(None - clear slot)</string>
     <string name="ai_model_suffix_ollama">" (Ollama)"</string>
     <string name="ai_voice_model_default">Use main AI model</string>

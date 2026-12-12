@@ -418,4 +418,12 @@ class HermesKeyboardCustomizationsTest {
         assertTrue(VoiceStyleLearner.isChatOrSocialApp("com.twitter.android"))
         assertFalse(VoiceStyleLearner.isChatOrSocialApp("com.android.chrome"))
     }
+
+    @Test
+    fun `isSendDispatchHandled prevents duplicate AI polish after IME_ACTION_SEND fallback`() {
+        assertTrue(helium314.keyboard.latin.inputlogic.InputLogic.isSendDispatchHandled(true, false))
+        assertTrue(helium314.keyboard.latin.inputlogic.InputLogic.isSendDispatchHandled(true, true))
+        assertTrue(helium314.keyboard.latin.inputlogic.InputLogic.isSendDispatchHandled(false, true))
+        assertFalse(helium314.keyboard.latin.inputlogic.InputLogic.isSendDispatchHandled(false, false))
+    }
 }
