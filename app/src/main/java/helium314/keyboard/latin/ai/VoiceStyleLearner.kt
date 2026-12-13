@@ -227,6 +227,39 @@ object VoiceStyleLearner {
     }
 
     /**
+     * Decide whether an explicit Polish & Send tap (Hermes head in a chat/social app) should
+     * run AI polish before sending. Allows short prose (e.g. "omw") while skipping slash
+     * commands, bare URLs, over-length drafts, and already-polished text.
+     */
+    @JvmStatic
+    fun shouldPolishOnExplicitSend(
+        text: String,
+        lastPolishedText: String?
+    ): Boolean {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty() || trimmed.length > 2000) return false
+        if (trimmed.startsWith("/")) return false
+        val lower = trimmed.lowercase()
+        if ((lower.startsWith("http://") || lower.startsWith("https://")) && !trimmed.any { it.isWhitespace() }) {
+            return false
+        }
+        if (lastPolishedText != null && trimmed == lastPolishedText.trim()) return false
+        return true
+    }
+
+    /**
+     * Validate an AI polish result before replacing field text. Rejects null/blank strings and
+     * bracketed error/cancel sentinels returned by AiServiceSync (e.g. "[Cancelled]", "[Copilot: ...]").
+     */
+    @JvmStatic
+    fun isUsablePolishResult(result: String?): Boolean {
+        val trimmed = result?.trim() ?: return false
+        if (trimmed.isEmpty()) return false
+        if (trimmed.startsWith("[") && trimmed.endsWith("]")) return false
+        return true
+    }
+
+    /**
      * Sanitize and validate a text sample for safe on-device voice learning.
      *
      * Rejects text shorter than 15 or longer than 400 chars, secret/token/OTP-like strings,
@@ -534,7 +567,7 @@ object VoiceStyleLearner {
                     includeVoiceContext = false
                 ).trim()
 
-                if (result.isNotBlank() && !(result.startsWith("[") && result.endsWith("]"))) {
+                if (isUsablePolishResult(result)) {
                     synchronized(lock) {
                         val latest = loadProfile(appContext)
                         latest.learnedProfile = result.take(MAX_LEARNED_PROFILE_CHARS)

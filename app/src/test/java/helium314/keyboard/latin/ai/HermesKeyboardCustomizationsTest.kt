@@ -426,4 +426,29 @@ class HermesKeyboardCustomizationsTest {
         assertTrue(helium314.keyboard.latin.inputlogic.InputLogic.isSendDispatchHandled(false, true))
         assertFalse(helium314.keyboard.latin.inputlogic.InputLogic.isSendDispatchHandled(false, false))
     }
+
+    @Test
+    fun `isUsablePolishResult rejects AiServiceSync error sentinels and blank results`() {
+        assertTrue(VoiceStyleLearner.isUsablePolishResult("On my way home now."))
+        assertTrue(VoiceStyleLearner.isUsablePolishResult("See you at [home] soon"))
+        assertFalse(VoiceStyleLearner.isUsablePolishResult(null))
+        assertFalse(VoiceStyleLearner.isUsablePolishResult(""))
+        assertFalse(VoiceStyleLearner.isUsablePolishResult("   "))
+        assertFalse(VoiceStyleLearner.isUsablePolishResult("[Cancelled]"))
+        assertFalse(VoiceStyleLearner.isUsablePolishResult("[Copilot: quota exceeded — try again later or check billing]"))
+        assertFalse(VoiceStyleLearner.isUsablePolishResult("[Invalid model: copilot:bad]"))
+    }
+
+    @Test
+    fun `shouldPolishOnExplicitSend skips slash commands, bare URLs, and already-polished drafts`() {
+        assertTrue(VoiceStyleLearner.shouldPolishOnExplicitSend("omw", null))
+        assertTrue(VoiceStyleLearner.shouldPolishOnExplicitSend("cant make it tonight", null))
+        assertTrue(VoiceStyleLearner.shouldPolishOnExplicitSend("check https://docs.thordraperjr.com later", null))
+        assertFalse(VoiceStyleLearner.shouldPolishOnExplicitSend("", null))
+        assertFalse(VoiceStyleLearner.shouldPolishOnExplicitSend("/help", null))
+        assertFalse(VoiceStyleLearner.shouldPolishOnExplicitSend("https://docs.thordraperjr.com/global-rules/", null))
+        assertFalse(VoiceStyleLearner.shouldPolishOnExplicitSend("HTTP://example.com/test", null))
+        assertFalse(VoiceStyleLearner.shouldPolishOnExplicitSend("On my way.", "On my way."))
+        assertFalse(VoiceStyleLearner.shouldPolishOnExplicitSend("a".repeat(2001), null))
+    }
 }

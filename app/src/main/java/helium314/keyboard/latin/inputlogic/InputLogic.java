@@ -2310,10 +2310,9 @@ public final class InputLogic {
 
         cancelAutoPolishOnPause();
         final String aiModel = mLatinIME.getAiAssistModel();
-        final boolean alreadyPolished = mLastAiPolishedText != null
-                && currentFieldText.trim().equals(mLastAiPolishedText.trim());
         final boolean shouldPolish = explicitTrigger
-                ? !alreadyPolished
+                ? helium314.keyboard.latin.ai.VoiceStyleLearner.shouldPolishOnExplicitSend(
+                        currentFieldText, mLastAiPolishedText)
                 : helium314.keyboard.latin.ai.VoiceStyleLearner.shouldAutoPolishOnSend(
                         currentFieldText, mLastAiPolishedText, true, false, false);
         if (isAiModelReady(aiModel) && shouldPolish) {
@@ -2356,7 +2355,8 @@ public final class InputLogic {
                         mAiSendSent = null;
                         mLatinIME.setAiProcessing(false);
                         helium314.keyboard.latin.ai.AiCancelRegistry.INSTANCE.clear(handle);
-                        if (mConnection.isConnected() && result != null && !result.trim().isEmpty()) {
+                        if (mConnection.isConnected()
+                                && helium314.keyboard.latin.ai.VoiceStyleLearner.isUsablePolishResult(result)) {
                             mConnection.replaceAllText(result);
                             mLastAiPolishedText = result;
                             mLastTrackedFieldText = "";
@@ -2485,7 +2485,8 @@ public final class InputLogic {
                                         mAiSendSent = null;
                                         mLatinIME.setAiProcessing(false);
                                         helium314.keyboard.latin.ai.AiCancelRegistry.INSTANCE.clear(handle);
-                                        if (mConnection.isConnected() && result != null && !result.trim().isEmpty()) {
+                                        if (mConnection.isConnected()
+                                                && helium314.keyboard.latin.ai.VoiceStyleLearner.isUsablePolishResult(result)) {
                                             mConnection.replaceAllText(result);
                                             mLastAiPolishedText = result;
                                             mLastTrackedFieldText = "";
@@ -2775,12 +2776,10 @@ public final class InputLogic {
                         if (!currentNow.equals(snapshot)) {
                             return;
                         }
-                        if (result == null) return;
-                        final String trimmedResult = result.trim();
-                        if (trimmedResult.isEmpty()
-                                || (trimmedResult.startsWith("[") && trimmedResult.endsWith("]"))) {
+                        if (!helium314.keyboard.latin.ai.VoiceStyleLearner.isUsablePolishResult(result)) {
                             return;
                         }
+                        final String trimmedResult = result.trim();
                         if (!trimmedResult.equals(snapshot.trim())) {
                             mConnection.finishComposingText();
                             saveAiUndo(snapshot, false, 0);
