@@ -260,6 +260,20 @@ object VoiceStyleLearner {
     }
 
     /**
+     * Format a rejected AI result (null/blank or bracketed AiServiceSync error sentinel)
+     * into a concise banner message for showAiBriefMessage instead of overwriting field text.
+     */
+    @JvmStatic
+    fun aiErrorBannerMessage(result: String?): String {
+        val trimmed = result?.trim().orEmpty()
+        if (trimmed.isEmpty()) return "AI returned an empty result"
+        if (trimmed.startsWith("[") && trimmed.endsWith("]") && trimmed.length > 2) {
+            return trimmed.substring(1, trimmed.length - 1).trim().ifEmpty { "AI request failed" }
+        }
+        return trimmed
+    }
+
+    /**
      * Sanitize and validate a text sample for safe on-device voice learning.
      *
      * Rejects text shorter than 15 or longer than 400 chars, secret/token/OTP-like strings,

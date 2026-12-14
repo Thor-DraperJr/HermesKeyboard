@@ -3130,6 +3130,12 @@ public final class InputLogic {
                     boolean cancelled = helium314.keyboard.latin.ai.AiCancelRegistry.isCancelled(handle);
                     helium314.keyboard.latin.ai.AiCancelRegistry.INSTANCE.clear(handle);
                     if (cancelled) return;
+                    if (!helium314.keyboard.latin.ai.VoiceStyleLearner.isUsablePolishResult(result)) {
+                        showAiBriefMessage(
+                                helium314.keyboard.latin.ai.VoiceStyleLearner.aiErrorBannerMessage(result),
+                                2500);
+                        return;
+                    }
                     if (!mConnection.isConnected()) {
                         showAiBriefMessage("Text field lost focus, result copied to clipboard", 2500);
                         android.content.ClipboardManager cb = (android.content.ClipboardManager) mLatinIME.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
@@ -3366,6 +3372,12 @@ public final class InputLogic {
                     boolean cancelled = helium314.keyboard.latin.ai.AiCancelRegistry.isCancelled(handle);
                     helium314.keyboard.latin.ai.AiCancelRegistry.INSTANCE.clear(handle);
                     if (cancelled) return;
+                    if (!helium314.keyboard.latin.ai.VoiceStyleLearner.isUsablePolishResult(result)) {
+                        showAiBriefMessage(
+                                helium314.keyboard.latin.ai.VoiceStyleLearner.aiErrorBannerMessage(result),
+                                2500);
+                        return;
+                    }
                     if (!mConnection.isConnected()) {
                         showAiBriefMessage("Text field lost focus, result copied to clipboard", 2500);
                         android.content.ClipboardManager cb = (android.content.ClipboardManager) mLatinIME.getSystemService(android.content.Context.CLIPBOARD_SERVICE);

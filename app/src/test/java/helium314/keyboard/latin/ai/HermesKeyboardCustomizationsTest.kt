@@ -451,4 +451,28 @@ class HermesKeyboardCustomizationsTest {
         assertFalse(VoiceStyleLearner.shouldPolishOnExplicitSend("On my way.", "On my way."))
         assertFalse(VoiceStyleLearner.shouldPolishOnExplicitSend("a".repeat(2001), null))
     }
+
+    @Test
+    fun `aiErrorBannerMessage strips sentinel brackets and handles blank results`() {
+        assertEquals(
+            "Copilot: quota exceeded",
+            VoiceStyleLearner.aiErrorBannerMessage("[Copilot: quota exceeded]")
+        )
+        assertEquals(
+            "Cancelled",
+            VoiceStyleLearner.aiErrorBannerMessage("  [Cancelled]  ")
+        )
+        assertEquals(
+            "AI returned an empty result",
+            VoiceStyleLearner.aiErrorBannerMessage(null)
+        )
+        assertEquals(
+            "AI returned an empty result",
+            VoiceStyleLearner.aiErrorBannerMessage("   ")
+        )
+        assertEquals(
+            "AI request failed",
+            VoiceStyleLearner.aiErrorBannerMessage("[   ]")
+        )
+    }
 }
