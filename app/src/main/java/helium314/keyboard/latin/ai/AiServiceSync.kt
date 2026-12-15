@@ -353,10 +353,11 @@ object AiServiceSync {
 
     @JvmField
     val CLOUD_MODELS: List<Pair<String, String>> = listOf(
-        "Gemini 3.8 Flash (Copilot)" to "copilot:gemini-3.8-flash",
-        "Gemini 4 Argon (Copilot)" to "copilot:gemini-4-argon",
         "Claude Haiku 5.5 (Copilot)" to "copilot:claude-haiku-5.5",
         "Claude Sonnet 5.5 (Copilot)" to "copilot:claude-sonnet-5.5",
+        "Gemini 4 Hydrogen (Copilot)" to "copilot:gemini-4-hydrogen",
+        "Gemini 4 Carbon (Copilot)" to "copilot:gemini-4-carbon",
+        "Gemini 4 Neon (Copilot)" to "copilot:gemini-4-neon",
         "GPT-6 Sol (Copilot)" to "copilot:gpt-6-sol",
         "GPT-4o mini (Copilot)" to "copilot:gpt-4o-mini",
         "Gemini 2.5 Flash" to "gemini:gemini-2.5-flash",
@@ -1042,10 +1043,11 @@ object AiServiceSync {
      * silently ignores attached images, so we gate the picker UI on this check.
      */
     private val VISION_CAPABLE_EXACT = setOf(
-        "copilot:gemini-3.8-flash",
-        "copilot:gemini-4-argon",
         "copilot:claude-haiku-5.5",
         "copilot:claude-sonnet-5.5",
+        "copilot:gemini-4-hydrogen",
+        "copilot:gemini-4-carbon",
+        "copilot:gemini-4-neon",
         "copilot:gpt-6-sol",
         "copilot:gpt-4o-mini",
         "anthropic:claude-sonnet-4-5",

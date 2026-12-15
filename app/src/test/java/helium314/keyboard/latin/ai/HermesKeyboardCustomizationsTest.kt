@@ -75,9 +75,13 @@ class HermesKeyboardCustomizationsTest {
         assertEquals("", SecureApiKeys.getKey(Settings.PREF_COPILOT_API_KEY))
         assertEquals("copilot:claude-haiku-5.5", Defaults.PREF_AI_MODEL)
         assertTrue(AiServiceSync.CLOUD_MODELS.any { it.second == "copilot:claude-haiku-5.5" })
-        assertTrue(AiServiceSync.CLOUD_MODELS.any { it.second == "copilot:gemini-4-argon" })
-        assertEquals("low", AiServiceSync.fastCopilotReasoningEffort("https://api.githubcopilot.com/chat/completions", "gemini-3.8-flash"))
-        assertEquals("low", AiServiceSync.fastCopilotReasoningEffort("https://api.githubcopilot.com/chat/completions", "gemini-4-argon"))
+        assertTrue(AiServiceSync.CLOUD_MODELS.any { it.second == "copilot:gemini-4-hydrogen" })
+        assertTrue(AiServiceSync.CLOUD_MODELS.any { it.second == "copilot:gemini-4-carbon" })
+        assertTrue(AiServiceSync.CLOUD_MODELS.any { it.second == "copilot:gemini-4-neon" })
+        assertFalse(AiServiceSync.CLOUD_MODELS.any { it.second == "copilot:gemini-3.8-flash" })
+        assertFalse(AiServiceSync.CLOUD_MODELS.any { it.second == "copilot:gemini-4-argon" })
+        assertEquals("low", AiServiceSync.fastCopilotReasoningEffort("https://api.githubcopilot.com/chat/completions", "gemini-4-hydrogen"))
+        assertEquals("low", AiServiceSync.fastCopilotReasoningEffort("https://api.githubcopilot.com/chat/completions", "gemini-4-neon"))
         assertEquals(null, AiServiceSync.fastCopilotReasoningEffort("https://api.githubcopilot.com/chat/completions", "claude-haiku-5.5"))
     }
 
