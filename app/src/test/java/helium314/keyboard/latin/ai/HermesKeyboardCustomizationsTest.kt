@@ -83,6 +83,11 @@ class HermesKeyboardCustomizationsTest {
         assertEquals("low", AiServiceSync.fastCopilotReasoningEffort("https://api.githubcopilot.com/chat/completions", "gemini-4-hydrogen"))
         assertEquals("low", AiServiceSync.fastCopilotReasoningEffort("https://api.githubcopilot.com/chat/completions", "gemini-4-neon"))
         assertEquals(null, AiServiceSync.fastCopilotReasoningEffort("https://api.githubcopilot.com/chat/completions", "claude-haiku-5.5"))
+        assertEquals("copilot:claude-haiku-5.5", AiServiceSync.normalizeModelId("copilot:gemini-3.8-flash"))
+        assertEquals("copilot:gemini-4-neon", AiServiceSync.normalizeModelId("copilot:gemini-4-argon"))
+        assertEquals("copilot:claude-haiku-5.5", AiServiceSync.normalizeModelId("  copilot:claude-haiku-5.5  "))
+        assertTrue(AiServiceSync.isVisionCapable("copilot:gemini-3.8-flash"))
+        assertTrue(AiServiceSync.isVisionCapable("copilot:gemini-4-argon"))
     }
 
     @Test

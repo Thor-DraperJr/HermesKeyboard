@@ -378,6 +378,21 @@ object AiServiceSync {
 
     private const val COPILOT_CHAT_URL = "https://api.githubcopilot.com/chat/completions"
 
+    private val RETIRED_MODEL_ALIASES: Map<String, String> = mapOf(
+        "copilot:gemini-3.8-flash" to "copilot:claude-haiku-5.5",
+        "copilot:gemini-4-argon" to "copilot:gemini-4-neon"
+    )
+
+    /**
+     * Map retired cloud model IDs saved in existing SharedPreferences onto their
+     * live replacements so upgraded installs never fail with HTTP 400.
+     */
+    @JvmStatic
+    fun normalizeModelId(aiModel: String): String {
+        val trimmed = aiModel.trim()
+        return RETIRED_MODEL_ALIASES[trimmed] ?: trimmed
+    }
+
     /**
      * Single-shot keyboard polish calls must finish well inside the 3.5s Send timeout.
      * Gemini 3.x/4.x models on GitHub Copilot default to high reasoning_tokens (~6-7s),
@@ -680,10 +695,11 @@ object AiServiceSync {
         prefs: SharedPreferences,
         cancelHandle: AiCancelRegistry.CancelHandle? = null
     ): String {
-        val colonIndex = aiModel.indexOf(':')
+        val normalizedModel = normalizeModelId(aiModel)
+        val colonIndex = normalizedModel.indexOf(':')
         if (colonIndex > 0) {
-            val backend = aiModel.substring(0, colonIndex)
-            val model = aiModel.substring(colonIndex + 1)
+            val backend = normalizedModel.substring(0, colonIndex)
+            val model = normalizedModel.substring(colonIndex + 1)
             return when (backend) {
                 "onnx" -> {
                     val ctx = appContext ?: return "[ONNX: no context available]"
@@ -764,7 +780,7 @@ object AiServiceSync {
             } else aiModel
         }
         @Suppress("NAME_SHADOWING")
-        val aiModel = effectiveModel
+        val aiModel = normalizeModelId(effectiveModel)
 
         // Inject lorebook and learned voice context as prefix if set
         val lorebook = prefs.getString(Settings.PREF_AI_LOREBOOK, Defaults.PREF_AI_LOREBOOK) ?: ""
@@ -1123,9 +1139,10 @@ object AiServiceSync {
      */
     @JvmStatic
     fun isVisionCapable(modelValue: String): Boolean {
-        if (modelValue in VISION_CAPABLE_EXACT) return true
-        if (modelValue.startsWith("ollama:")) {
-            val name = modelValue.removePrefix("ollama:")
+        val normalized = normalizeModelId(modelValue)
+        if (normalized in VISION_CAPABLE_EXACT) return true
+        if (normalized.startsWith("ollama:")) {
+            val name = normalized.removePrefix("ollama:")
             // 1. Runtime cache from /api/show (authoritative if present)
             ollamaCapabilityCache[name]?.let { caps ->
                 return "vision" in caps
@@ -1485,10 +1502,11 @@ object AiServiceSync {
         if (messages.isEmpty()) return "[No messages]"
         // Global cloud fallback: check server and override prefs if needed
         checkCloudFallback(prefs)
-        val colonIndex = aiModel.indexOf(':')
+        val normalizedModel = normalizeModelId(aiModel)
+        val colonIndex = normalizedModel.indexOf(':')
         if (colonIndex <= 0) return "[Invalid model: $aiModel]"
-        val backend = aiModel.substring(0, colonIndex)
-        val model = aiModel.substring(colonIndex + 1)
+        val backend = normalizedModel.substring(0, colonIndex)
+        val model = normalizedModel.substring(colonIndex + 1)
 
         val lorebook = prefs.getString(Settings.PREF_AI_LOREBOOK, Defaults.PREF_AI_LOREBOOK) ?: ""
         val systemPrompt = if (lorebook.isNotBlank()) "About the user:\n$lorebook" else ""
@@ -1585,10 +1603,11 @@ object AiServiceSync {
         if (messages.isEmpty()) { onError("[No messages]"); return }
         // Global cloud fallback: check server and override prefs if needed
         checkCloudFallback(prefs)
-        val colonIndex = aiModel.indexOf(':')
+        val normalizedModel = normalizeModelId(aiModel)
+        val colonIndex = normalizedModel.indexOf(':')
         if (colonIndex <= 0) { onError("[Invalid model: $aiModel]"); return }
-        val backend = aiModel.substring(0, colonIndex)
-        val model = aiModel.substring(colonIndex + 1)
+        val backend = normalizedModel.substring(0, colonIndex)
+        val model = normalizedModel.substring(colonIndex + 1)
 
         val lorebook = prefs.getString(Settings.PREF_AI_LOREBOOK, Defaults.PREF_AI_LOREBOOK) ?: ""
         val systemPrompt = if (lorebook.isNotBlank()) "About the user:\n$lorebook" else ""
@@ -2374,7 +2393,7 @@ object AiServiceSync {
             } else aiModel
         }
         @Suppress("NAME_SHADOWING")
-        val aiModel = effectiveModel
+        val aiModel = normalizeModelId(effectiveModel)
 
         val lorebook = prefs.getString(Settings.PREF_AI_LOREBOOK, Defaults.PREF_AI_LOREBOOK) ?: ""
         val fullInstruction = if (lorebook.isNotBlank()) {
@@ -3487,10 +3506,11 @@ Regels:
         temperature: Float? = null
     ) {
         if (messages.isEmpty()) { onError("[No messages]"); return }
-        val colonIndex = aiModel.indexOf(':')
+        val normalizedModel = normalizeModelId(aiModel)
+        val colonIndex = normalizedModel.indexOf(':')
         if (colonIndex <= 0) { onError("[Invalid model: $aiModel]"); return }
-        val backend = aiModel.substring(0, colonIndex)
-        val model = aiModel.substring(colonIndex + 1)
+        val backend = normalizedModel.substring(0, colonIndex)
+        val model = normalizedModel.substring(colonIndex + 1)
 
         val lorebook = prefs.getString(Settings.PREF_AI_LOREBOOK, Defaults.PREF_AI_LOREBOOK) ?: ""
         val allowNetwork = prefs.getBoolean(Settings.PREF_AI_ALLOW_NETWORK_TOOLS, Defaults.PREF_AI_ALLOW_NETWORK_TOOLS)
